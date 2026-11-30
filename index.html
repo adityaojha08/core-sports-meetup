@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>PlayLocal</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: Arial, sans-serif;
+    background: #f0f5f1;
+    color: #222;
+    margin: 0;
+    padding: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  h1 { color: #15803d; margin-bottom: 5px; }
+  h2 { color: #14532d; }
+  h3 { margin-top: 0; color: #14532d; }
+
+  /* white boxes used everywhere */
+  .box {
+    background: white;
+    border: 1px solid #d5e3d9;
+    padding: 14px;
+    margin: 12px 0;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  }
+
+  /* game cards in a responsive grid */
+  #games {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 15px;
+  }
+  .card { margin: 0; line-height: 1.6; }
+  .card:hover { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15); }
+
+  /* inputs and dropdowns */
+  input, select {
+    padding: 7px 10px;
+    margin: 3px;
+    border: 1px solid #bbb;
+    border-radius: 5px;
+    font-size: 14px;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: #16a34a;
+  }
+
+  /* buttons */
+  button {
+    padding: 6px 12px;
+    margin: 3px;
+    border: none;
+    border-radius: 5px;
+    background: #16a34a;
+    color: white;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #15803d; }
+
+  /* different colours for some buttons */
+  button[onclick^="leave"] { background: #f59e0b; }
+  button[onclick^="report"], button[onclick^="cancelGame"] { background: #dc2626; }
+  button[onclick^="attendance"] { background: #475569; }
+
+  #reminder {
+    background: #fef9c3;
+    padding: 10px;
+    border: 1px solid #facc15;
+    border-radius: 6px;
+    margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<h1>PlayLocal</h1>
+<p>Community Sports Meetup Organizer | Playing as: <b id="user"></b></p>
+
+<div id="reminder">No reminders yet.</div>
+
+<!-- host form -->
+<div class="box">
+  <h3>Host a Meetup</h3>
+  <input id="title" placeholder="Title">
+  <select id="sport">
+    <option>Football</option>
+    <option>Badminton</option>
+    <option>Cricket</option>
+    <option>Basketball</option>
+    <option>Tennis</option>
+  </select>
+  <input id="venue" placeholder="Venue">
+  <input id="time" placeholder="Date & time">
+  <input id="max" type="number" value="6" min="2" style="width:70px">
+  <button onclick="addGame()">Create</button>
+</div>
+
+<!-- filter -->
+<div class="box">
+  Sport:
+  <select id="filter" onchange="showGames()">
+    <option>All</option>
+    <option>Football</option>
+    <option>Badminton</option>
+    <option>Cricket</option>
+    <option>Basketball</option>
+    <option>Tennis</option>
+  </select>
+  Search: <input id="search" onkeyup="showGames()" placeholder="game or venue">
+</div>
+
+<h2>Upcoming Meetups</h2>
+<div id="games"></div>
+
+<h2>Reports</h2>
+<div class="box" id="reports"></div>
+
+<script>
+var me = "Aditya";
+document.getElementById("user").innerHTML = me;
+
+// game data
+var games = [
+  { id: 1, title: "5v5 Turf Football", sport: "Football", venue: "KickOff Turf", time: "Today, 6:30 PM",
+    max: 6, host: "Rohan", players: ["Rohan", "Aarav", "Simran", "Dev", "Sahil", "Dipanshu"],
+    waitlist: ["Neha"], absent: ["Simran"], remind: true },
+  { id: 2, title: "Morning Doubles Badminton", sport: "Badminton", venue: "Smash Indoor Court",
+    time: "Tomorrow, 7:00 AM", max: 4, host: "Ananya", players: ["Ananya", "Karan"],
+    waitlist: [], absent: [], remind: false },
+  { id: 3, title: "Weekend Box Cricket", sport: "Cricket", venue: "Stumps Arena",
+    time: "Saturday, 4:00 PM", max: 8, host: "Rohan", players: ["Rohan", "Vikram", "Pooja"],
+    waitlist: [], absent: ["Vikram"], remind: false }
+];
+
+var reports = [];
+
+function getGame(id) {
+  for (var i = 0; i < games.length; i++) {
+    if (games[i].id == id) return games[i];
+  }
+}
+
+// add new game
+function addGame() {
+  var t = document.getElementById("title").value;
+  var v = document.getElementById("venue").value;
+  var tm = document.getElementById("time").value;
+  var m = parseInt(document.getElementById("max").value);
+
+  if (t == "" || v == "" || tm == "" || isNaN(m)) {
+    alert("Fill all fields!");
+    return;
+  }
+
+  games.push({
+    id: Date.now(), title: t, sport: document.getElementById("sport").value,
+    venue: v, time: tm, max: m, host: me, players: [me],
+    waitlist: [], absent: [], remind: true
+  });
+  showGames();
+  showReminder();
+}
+
+// join game or waitlist
+function join(id) {
+  var g = getGame(id);
+  if (g.players.length < g.max) {
+    g.players.push(me);
+  } else {
+    g.waitlist.push(me);
+    alert("Game full, added to waitlist");
+  }
+  showGames();
+}
+
+// leave game, move first waitlist person in
+function leave(id) {
+  var g = getGame(id);
+  var i = g.players.indexOf(me);
+  if (i != -1) {
+    g.players.splice(i, 1);
+    if (g.waitlist.length > 0) {
+      g.players.push(g.waitlist.shift());
+    }
+  } else {
+    g.waitlist.splice(g.waitlist.indexOf(me), 1);
+  }
+  showGames();
+}
+
+// mark attendance (asks name)
+function attendance(id) {
+  var g = getGame(id);
+  var name = prompt("Players: " + g.players.join(", ") + "\nEnter name to toggle present/absent:");
+  if (g.players.indexOf(name) == -1) {
+    alert("Player not found");
+    return;
+  }
+  var i = g.absent.indexOf(name);
+  if (i == -1) g.absent.push(name);
+  else g.absent.splice(i, 1);
+  showGames();
+}
+
+// report a game
+function report(id) {
+  var g = getGame(id);
+  var text = prompt("Why are you reporting " + g.title + "?");
+  if (text) {
+    reports.push(g.title + " - reported by " + me + ": " + text);
+    showReports();
+  }
+}
+
+function cancelGame(id) {
+  for (var i = 0; i < games.length; i++) {
+    if (games[i].id == id) games.splice(i, 1);
+  }
+  showGames();
+  showReminder();
+}
+
+function toggleRemind(id) {
+  var g = getGame(id);
+  g.remind = !g.remind;
+  showReminder();
+}
+
+function showReminder() {
+  var list = [];
+  for (var i = 0; i < games.length; i++) {
+    if (games[i].remind) list.push(games[i].title + " (" + games[i].time + ")");
+  }
+  var r = document.getElementById("reminder");
+  if (list.length == 0) r.innerHTML = "No reminders yet.";
+  else r.innerHTML = "<b>Reminders:</b> " + list.join(" | ");
+}
+
+function showReports() {
+  var out = "";
+  for (var i = 0; i < reports.length; i++) {
+    out += "<p>" + reports[i] + "</p>";
+  }
+  if (out == "") out = "No reports yet.";
+  document.getElementById("reports").innerHTML = out;
+}
+
+// show all game cards
+function showGames() {
+  var f = document.getElementById("filter").value;
+  var s = document.getElementById("search").value.toLowerCase();
+  var out = "";
+
+  for (var i = 0; i < games.length; i++) {
+    var g = games[i];
+    if (f != "All" && g.sport != f) continue;
+    if (g.title.toLowerCase().indexOf(s) == -1 && g.venue.toLowerCase().indexOf(s) == -1) continue;
+
+    var joined = g.players.indexOf(me) != -1;
+    var waiting = g.waitlist.indexOf(me) != -1;
+
+    out += "<div class='box card'>";
+    out += "<h3>" + g.title + "</h3>";
+    out += "<p>" + g.sport + " | " + g.venue + "<br>" + g.time + "<br>Host: " + g.host + "</p>";
+    out += "<p>Spots: " + g.players.length + "/" + g.max + "</p>";
+
+    // players with attendance
+    for (var j = 0; j < g.players.length; j++) {
+      var p = g.players[j];
+      out += p + (g.absent.indexOf(p) != -1 ? " (Absent)" : "") + "<br>";
+    }
+    if (g.waitlist.length > 0) out += "<i>Waitlist: " + g.waitlist.join(", ") + "</i><br>";
+
+    if (joined || waiting) out += "<button onclick='leave(" + g.id + ")'>Leave</button>";
+    else if (g.players.length >= g.max) out += "<button onclick='join(" + g.id + ")'>Join Waitlist</button>";
+    else out += "<button onclick='join(" + g.id + ")'>Join</button>";
+
+    out += "<button onclick='attendance(" + g.id + ")'>Attendance</button>";
+    out += "<button onclick='report(" + g.id + ")'>Report</button>";
+    if (g.host == me) out += "<button onclick='cancelGame(" + g.id + ")'>Cancel</button>";
+    out += "<br><input type='checkbox' " + (g.remind ? "checked" : "") + " onchange='toggleRemind(" + g.id + ")'> Remind me";
+    out += "</div>";
+  }
+
+  if (out == "") out = "No games found.";
+  document.getElementById("games").innerHTML = out;
+}
+
+showGames();
+showReports();
+showReminder();
+</script>
+</body>
+</html>
